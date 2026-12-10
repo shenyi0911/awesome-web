@@ -171,7 +171,10 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import ElMessage from 'element-plus/es/components/message/index'
+import 'element-plus/es/components/message/style/css'
+import ElMessageBox from 'element-plus/es/components/message-box/index'
+import 'element-plus/es/components/message-box/style/css'
 import {
   listVersions, getVersion, createVersion, updateVersion,
   publishVersion, archiveVersion, getVersionChangelog,

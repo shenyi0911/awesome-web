@@ -11,6 +11,27 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true
+      },
+      // 页头健康状态指示需要访问后端探针
+      '/ready': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
+      },
+      '/health': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
+      }
+    }
+  },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vue: ['vue', 'vue-router'],
+          'element-plus': ['element-plus', '@element-plus/icons-vue'],
+          axios: ['axios']
+        }
       }
     }
   }

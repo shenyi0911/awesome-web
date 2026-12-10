@@ -1,23 +1,37 @@
 <template>
   <div>
+    <div class="page-header">
+      <div>
+        <div class="page-title">算法管理</div>
+        <div class="page-subtitle">注册、维护与发布平台算法资产</div>
+      </div>
+      <div class="page-actions">
+        <el-segmented v-model="viewMode" :options="viewOptions" />
+        <el-button type="success" @click="openCreate"><el-icon><Plus /></el-icon><span>新增算法</span></el-button>
+      </div>
+    </div>
+
     <el-card shadow="never">
-      <el-form :inline="true" :model="query" @submit.prevent>
-        <el-form-item label="名称">
-          <el-input v-model="query.name" placeholder="算法名称" clearable @keyup.enter="onSearch" />
-        </el-form-item>
-        <el-form-item label="唯一标识符">
-          <el-input v-model="query.code" placeholder="唯一标识符" clearable @keyup.enter="onSearch" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="onSearch">查询</el-button>
+      <div class="filter-bar">
+        <div class="filter-field">
+          <span class="filter-label">名称</span>
+          <el-input v-model="query.name" class="filter-input" placeholder="搜索算法名称" clearable @keyup.enter="onSearch">
+            <template #prefix><el-icon><Search /></el-icon></template>
+          </el-input>
+        </div>
+        <div class="filter-field">
+          <span class="filter-label">唯一标识符</span>
+          <el-input v-model="query.code" class="filter-input" placeholder="输入唯一标识符" clearable @keyup.enter="onSearch" />
+        </div>
+        <div class="filter-actions">
+          <el-button type="primary" @click="onSearch"><el-icon><Search /></el-icon><span>查询</span></el-button>
           <el-button @click="onReset">重置</el-button>
-          <el-button type="success" @click="openCreate">新增算法</el-button>
-        </el-form-item>
-      </el-form>
+        </div>
+      </div>
     </el-card>
 
     <el-card shadow="never" style="margin-top:16px">
-      <el-table :data="tableData" v-loading="loading" border stripe style="width:100%" scrollbar-always-on>
+      <el-table v-if="viewMode === 'table'" :data="tableData" v-loading="loading" stripe style="width:100%" scrollbar-always-on empty-text="暂无算法，点击右上角「新增算法」注册">
         <el-table-column prop="name" label="名称" min-width="140" />
         <el-table-column prop="code" label="唯一标识符" min-width="140" />
         <el-table-column prop="category" label="分类" width="120" />
@@ -58,6 +72,48 @@
           </template>
         </el-table-column>
       </el-table>
+      <div v-else class="algo-grid" v-loading="loading">
+        <div class="algo-card" v-for="(row, idx) in tableData" :key="row.id" @click="goDetail(row)">
+          <div class="algo-card-head">
+            <span class="algo-avatar" :class="`tone-${idx % 4}`">{{ (row.name || 'A').slice(0, 1).toUpperCase() }}</span>
+            <div class="algo-head-meta">
+              <div class="algo-name">{{ row.name }}</div>
+              <div class="algo-code">{{ row.code || '-' }}</div>
+            </div>
+          </div>
+          <div class="algo-tags">
+            <el-tag size="small" effect="plain">{{ row.category || '未分类' }}</el-tag>
+            <el-tag size="small" effect="plain" type="info">{{ row.language || '-' }}</el-tag>
+            <el-tag v-if="row.stateful" size="small" type="warning" effect="plain">有状态</el-tag>
+          </div>
+          <div class="algo-version">
+            <span class="ver-label">最新版本</span>
+            <template v-if="row.latestVersion">
+              <el-tag size="small" type="primary">{{ row.latestVersion }}</el-tag>
+              <el-tag size="small" :type="statusType(row.latestVersionStatus)">{{ versionStatusLabel(row.latestVersionStatus) }}</el-tag>
+            </template>
+            <span v-else class="ver-empty">—</span>
+          </div>
+          <div class="algo-foot">
+            <span class="algo-meta"><el-icon><User /></el-icon>{{ row.author || '-' }}</span>
+            <span class="algo-meta"><el-icon><Clock /></el-icon>{{ formatDateTime(row.createdAt) }}</span>
+          </div>
+          <div class="algo-actions" @click.stop>
+            <el-button link type="primary" @click="goDetail(row)">详情</el-button>
+            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-tooltip
+              :disabled="canDelete(row)"
+              content="最新版本为已发布状态，需先归档才能删除"
+              placement="top"
+            >
+              <span class="del-wrap">
+                <el-button link type="danger" :disabled="!canDelete(row)" @click="onDelete(row)">删除</el-button>
+              </span>
+            </el-tooltip>
+          </div>
+        </div>
+        <el-empty v-if="!loading && !tableData.length" description="暂无算法，点击右上角「新增算法」注册" />
+      </div>
       <el-pagination
         class="pager"
         background
@@ -172,7 +228,10 @@
 <script setup>
 import { ref, reactive, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import ElMessage from 'element-plus/es/components/message/index'
+import 'element-plus/es/components/message/style/css'
+import ElMessageBox from 'element-plus/es/components/message-box/index'
+import 'element-plus/es/components/message-box/style/css'
 import { listAlgorithms, createAlgorithm, updateAlgorithm, deleteAlgorithm } from '../api/algorithm'
 import { getAlgorithmInfo } from '../api/info'
 
@@ -192,6 +251,11 @@ const languages = ['Java', 'Python', 'C++', 'C#', 'Go']
 const categories = ['通用', '采集', '决策']
 
 const query = reactive({ name: '', code: '', page: 1, limit: 10 })
+const viewMode = ref('card')
+const viewOptions = [
+  { label: '卡片', value: 'card' },
+  { label: '表格', value: 'table' }
+]
 const form = reactive({
   name: '', code: '', category: '', language: '',
   author: '', scene: '', stateful: '', description: ''
@@ -411,4 +475,93 @@ onMounted(fetchList)
 /* tooltip 包裹层打断了 el-button 相邻 margin 规则，手动补齐与左侧按钮相同的 12px 间距 */
 .del-wrap { margin-left: 12px; }
 .el-form-item__label { white-space: nowrap; }
+
+/* 卡片视图 */
+.algo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+  min-height: 120px;
+}
+.algo-card {
+  position: relative;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid #edf1f8;
+  background: #fff;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.algo-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(76, 111, 255, 0.4);
+  box-shadow: 0 16px 36px rgba(23, 35, 59, 0.12);
+}
+.algo-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.algo-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+.algo-avatar.tone-0 { background: linear-gradient(135deg, #4c6fff, #7b5cff); }
+.algo-avatar.tone-1 { background: linear-gradient(135deg, #12a3bf, #22c08a); }
+.algo-avatar.tone-2 { background: linear-gradient(135deg, #f5a623, #ff7a59); }
+.algo-avatar.tone-3 { background: linear-gradient(135deg, #8d6dff, #e06bff); }
+.algo-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #17233b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.algo-code {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #8a95aa;
+  font-family: Consolas, 'Courier New', monospace;
+}
+.algo-tags {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0 12px;
+  flex-wrap: wrap;
+}
+.algo-version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f6f8fd;
+}
+.ver-label { font-size: 12px; color: #8a95aa; }
+.ver-empty { color: #a0a8b6; font-size: 13px; }
+.algo-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  color: #8a95aa;
+  font-size: 12px;
+}
+.algo-meta { display: inline-flex; align-items: center; gap: 5px; }
+.algo-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #f1f4fa;
+}
 </style>

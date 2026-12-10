@@ -1,5 +1,6 @@
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
+import ElMessage from 'element-plus/es/components/message/index'
+import 'element-plus/es/components/message/style/css'
 
 // 统一封装：baseURL 指向 /api/v1，由 Vite 代理转发到 Go 后端
 // Go 后端响应结构：{ code: 0, message: 'success', data: ... }

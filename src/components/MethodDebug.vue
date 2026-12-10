@@ -1,5 +1,7 @@
 <template>
   <div class="method-debug">
+    <div class="debug-grid">
+      <div class="debug-left">
     <!-- 方法选择 + 路由（同一行） -->
     <div class="top-row">
       <div class="meta-row">
@@ -52,7 +54,6 @@
             <el-radio-button label="json">JSON 模式</el-radio-button>
           </el-radio-group>
           <el-button size="small" :disabled="!hasExample || calling" @click="resetToExample">用示例填充</el-button>
-          <el-button type="primary" :loading="calling" class="invoke-btn" @click="invoke">调用</el-button>
         </div>
       </div>
 
@@ -193,15 +194,35 @@
       </div>
     </template>
 
-    <div v-if="resText !== ''" class="resp-section">
-      <div class="section-head">
-        <span class="section-title">响应体</span>
-        <div class="resp-meta">
-          <el-tag :type="ok ? 'success' : 'danger'" size="small" effect="dark">{{ statusLine }}</el-tag>
-          <span class="elapsed">{{ elapsed }}</span>
+      </div>
+      <div class="debug-right">
+        <div class="right-card">
+          <div class="rc-head">
+            <span class="rc-title">请求预览</span>
+            <el-button link type="primary" size="small" :disabled="!method" @click="copyText(requestPreview, '请求体已复制')">
+              <el-icon><CopyDocument /></el-icon><span>复制</span>
+            </el-button>
+          </div>
+          <pre class="req-box">{{ requestPreview }}</pre>
+          <div class="rc-foot">
+            <span class="req-hint" :title="endpointUrl">POST {{ endpointUrl }}</span>
+            <el-button type="primary" :loading="calling" class="invoke-btn" @click="invoke">调用</el-button>
+          </div>
+        </div>
+        <div class="right-card" v-if="resText !== ''">
+          <div class="rc-head">
+            <span class="rc-title">响应体</span>
+            <div class="rc-meta">
+              <el-tag :type="ok ? 'success' : 'danger'" size="small" effect="dark">{{ statusLine }}</el-tag>
+              <span class="elapsed">{{ elapsed }}</span>
+            </div>
+          </div>
+          <pre class="json-box" :class="{ 'json-err': !ok }">{{ resText }}</pre>
+        </div>
+        <div class="right-card" v-else>
+          <el-empty description="点击「调用」后展示响应" :image-size="64" />
         </div>
       </div>
-      <pre class="json-box" :class="{ 'json-err': !ok }">{{ resText }}</pre>
     </div>
   </div>
 </template>
@@ -209,7 +230,8 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import axios from 'axios'
-import { ElMessage } from 'element-plus'
+import ElMessage from 'element-plus/es/components/message/index'
+import 'element-plus/es/components/message/style/css'
 import request from '../utils/request'
 
 // 方法调试（整合版）：参数说明表本身即表单 —— 叶子可直接输入「输入值」，
@@ -397,6 +419,15 @@ const getBody = () => {
   return buildBodyFromParamTree()
 }
 
+// 请求预览：跟随表单输入 / JSON 文本实时变化
+const requestPreview = computed(() => {
+  try {
+    return JSON.stringify(getBody(), null, 2)
+  } catch (e) {
+    return String(e?.message || e)
+  }
+})
+
 const valuePlaceholder = (type) => {
   if (type === 'boolean') return 'true / false'
   if (type === 'number') return '如 9.80665'
@@ -546,6 +577,95 @@ watch(() => props.code, () => {
 <style scoped>
 /* ============ 根容器 ============ */
 .method-debug { padding: 2px 2px 8px; }
+
+/* ============ 左右分栏 ============ */
+.debug-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 16px;
+  align-items: start;
+}
+.debug-right {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.right-card {
+  border: 1px solid #edf1f8;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(23, 35, 59, 0.05);
+  overflow: hidden;
+}
+.rc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f4fa;
+}
+.rc-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #303133;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rc-title::before {
+  content: '';
+  width: 3px;
+  height: 13px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #4c6fff, #7b5cff);
+}
+.rc-meta { display: flex; align-items: center; gap: 10px; }
+.req-box {
+  margin: 0;
+  padding: 12px 16px;
+  font-family: Consolas, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #303133;
+  background: #f7f8fa;
+  max-height: 380px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.rc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid #f1f4fa;
+}
+.req-hint {
+  font-family: Consolas, Menlo, monospace;
+  font-size: 11px;
+  color: #8a95aa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.right-card .json-box { max-height: 420px; margin: 0; border: none; border-radius: 0; }
+html.dark .right-card {
+  background: #141c2f;
+  border-color: #2a3550;
+}
+html.dark .rc-head,
+html.dark .rc-foot { border-color: #242f48; }
+html.dark .rc-title { color: #e8edf8; }
+html.dark .req-box { background: #111a2c; color: #d5ddef; }
+html.dark .req-hint { color: #7e8ba5; }
+
+@media (max-width: 1280px) {
+  .debug-grid { grid-template-columns: 1fr; }
+  .debug-right { position: static; }
+}
 
 /* ============ 方法选择行 ============ */
 /* ============ 方法名 + 路由 同一行 ============ */
