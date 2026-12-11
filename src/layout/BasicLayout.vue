@@ -3,7 +3,7 @@
     <el-aside width="220px" class="aside">
       <div class="brand">
         <div class="brand-mark">
-          <el-icon><Cpu /></el-icon>
+          <el-icon><Aim /></el-icon>
         </div>
         <div class="brand-text">
           <div class="brand-title">算法库管理平台</div>
@@ -27,7 +27,7 @@
           <span>算法管理</span>
         </el-menu-item>
         <el-menu-item index="/models">
-          <el-icon><Cpu /></el-icon>
+          <el-icon><MagicStick /></el-icon>
           <span>AI模型管理</span>
         </el-menu-item>
       </el-menu>

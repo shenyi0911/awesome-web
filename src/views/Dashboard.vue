@@ -89,28 +89,121 @@
       </el-col>
     </el-row>
 
-    <!-- 最近更新 -->
-    <el-card shadow="never" class="panel-card recent-card" v-if="recentModels.length">
-      <template #header>
-        <div class="panel-head">
-          <span>最近更新的模型</span>
-          <el-button link type="primary" @click="$router.push('/models')">查看全部</el-button>
-        </div>
-      </template>
-      <div class="recent-row" v-for="m in recentModels" :key="m.id" @click="$router.push(`/models/${m.id}`)">
-        <div class="recent-name">
-          <span class="recent-avatar">{{ (m.name || 'M').slice(0, 1).toUpperCase() }}</span>
-          <div class="recent-info">
-            <div class="recent-title">{{ m.name }}</div>
-            <div class="recent-code">{{ m.code || '-' }}</div>
+    <!-- 趋势与热门 -->
+    <el-row :gutter="18" class="panel-row">
+      <el-col :xs="24" :lg="14">
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>算法库数量趋势</span>
+              <span class="panel-note">近 6 个月 · 本月新增 {{ currentMonthAdded }} 个</span>
+            </div>
+          </template>
+          <div class="trend-chart">
+            <div
+              class="trend-col"
+              v-for="item in trend"
+              :key="item.key"
+              :title="`${item.label}：新增 ${item.added} 个，累计 ${item.total} 个`"
+            >
+              <span class="trend-total">{{ item.total }}</span>
+              <div class="trend-bar">
+                <div class="trend-fill" :style="{ height: barHeight(item.total) }"></div>
+              </div>
+              <span class="trend-label">{{ item.label }}</span>
+            </div>
           </div>
-        </div>
-        <el-tag size="small" :type="statusType(latestOf(m)?.status)" effect="light">
-          {{ statusLabel(latestOf(m)?.status) }}
-        </el-tag>
-        <span class="recent-time">{{ formatDateTime(m.updatedAt) }}</span>
-      </div>
-    </el-card>
+          <div class="trend-summary">
+            <span>当前算法总数 <b>{{ stats.totalAlgorithms }}</b></span>
+            <span>近 6 个月新增 <b>{{ trendAdded }}</b></span>
+          </div>
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :lg="10">
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>热门算法</span>
+              <span class="panel-note">按版本迭代排序</span>
+            </div>
+          </template>
+          <div
+            class="rank-row"
+            v-for="(a, idx) in hotAlgorithms"
+            :key="a.id"
+            @click="$router.push(`/algorithms/${a.id}`)"
+          >
+            <span class="rank-no" :class="`rank-${idx + 1}`">{{ idx + 1 }}</span>
+            <div class="rank-info">
+              <div class="rank-name">{{ a.name }}</div>
+              <div class="rank-meta">{{ a.category || '未分类' }} · {{ a.language || '-' }}</div>
+            </div>
+            <div class="rank-right">
+              <el-tag size="small" type="primary" effect="plain">{{ a.latestVersion || '无版本' }}</el-tag>
+              <span class="rank-sub">迭代 {{ versionCount(a) }} 次</span>
+            </div>
+          </div>
+          <el-empty v-if="!hotAlgorithms.length" description="暂无算法数据" :image-size="70" />
+        </el-card>
+      </el-col>
+    </el-row>
+
+    <!-- 最近更新 -->
+    <el-row :gutter="18" class="panel-row">
+      <el-col :xs="24" :lg="12">
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>最近更新的算法</span>
+              <el-button link type="primary" @click="$router.push('/algorithms')">查看全部</el-button>
+            </div>
+          </template>
+          <div
+            class="recent-row"
+            v-for="a in recentAlgorithms"
+            :key="a.id"
+            @click="$router.push(`/algorithms/${a.id}`)"
+          >
+            <div class="recent-name">
+              <span class="recent-avatar">{{ (a.name || 'A').slice(0, 1).toUpperCase() }}</span>
+              <div class="recent-info">
+                <div class="recent-title">{{ a.name }}</div>
+                <div class="recent-code">{{ a.code || '-' }}</div>
+              </div>
+            </div>
+            <el-tag size="small" :type="statusType(a.latestVersionStatus)" effect="light">
+              {{ statusLabel(a.latestVersionStatus) }}
+            </el-tag>
+            <span class="recent-time">{{ formatDateTime(a.updatedAt) }}</span>
+          </div>
+          <el-empty v-if="!recentAlgorithms.length" description="暂无算法数据" :image-size="70" />
+        </el-card>
+      </el-col>
+      <el-col :xs="24" :lg="12">
+        <el-card shadow="never" class="panel-card">
+          <template #header>
+            <div class="panel-head">
+              <span>最近更新的模型</span>
+              <el-button link type="primary" @click="$router.push('/models')">查看全部</el-button>
+            </div>
+          </template>
+          <div class="recent-row" v-for="m in recentModels" :key="m.id" @click="$router.push(`/models/${m.id}`)">
+            <div class="recent-name">
+              <span class="recent-avatar">{{ (m.name || 'M').slice(0, 1).toUpperCase() }}</span>
+              <div class="recent-info">
+                <div class="recent-title">{{ m.name }}</div>
+                <div class="recent-code">{{ m.code || '-' }}</div>
+              </div>
+            </div>
+            <el-tag size="small" :type="statusType(latestOf(m)?.status)" effect="light">
+              {{ statusLabel(latestOf(m)?.status) }}
+            </el-tag>
+            <span class="recent-time">{{ formatDateTime(m.updatedAt) }}</span>
+          </div>
+          <el-empty v-if="!recentModels.length" description="暂无模型数据" :image-size="70" />
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
@@ -118,9 +211,11 @@
 import { ref, onMounted, computed } from 'vue'
 import { getDashboard } from '../api/info'
 import { listModels } from '../api/model'
+import { listAlgorithms } from '../api/algorithm'
 
 const stats = ref({ totalAlgorithms: 0, totalVersions: 0, draftVersions: 0, releasedVersions: 0, categoryCounts: {} })
 const models = ref([])
+const algorithms = ref([])
 
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -147,7 +242,7 @@ const keyCards = computed(() => {
       icon: 'CircleCheck',
       tone: 'tone-green'
     },
-    { label: '模型资产', value: models.value.length, sub: `已发布 ${releasedModels} 个`, icon: 'Cpu', tone: 'tone-purple' },
+    { label: '模型资产', value: models.value.length, sub: `已发布 ${releasedModels} 个`, icon: 'MagicStick', tone: 'tone-purple' },
     {
       label: '运行实例',
       value: runningInstances.value,
@@ -199,6 +294,60 @@ const recentModels = computed(() =>
     .slice(0, 5)
 )
 
+const versionCount = (a) => {
+  const match = /(\d+)/.exec(a.latestVersion || '')
+  return match ? Number(match[1]) : 0
+}
+
+const recentAlgorithms = computed(() =>
+  algorithms.value
+    .slice()
+    .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0))
+    .slice(0, 5)
+)
+
+const hotAlgorithms = computed(() =>
+  algorithms.value
+    .slice()
+    .sort(
+      (a, b) =>
+        versionCount(b) - versionCount(a) ||
+        new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0)
+    )
+    .slice(0, 5)
+)
+
+// 近 6 个月按创建时间统计：每月新增 + 月末累计
+const trend = computed(() => {
+  const now = new Date()
+  const buckets = []
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
+    buckets.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: `${d.getMonth() + 1}月`, added: 0, total: 0 })
+  }
+  const bucketMap = new Map(buckets.map((b) => [b.key, b]))
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1)
+  let baseline = 0
+  algorithms.value.forEach((a) => {
+    const d = new Date(a.createdAt)
+    if (Number.isNaN(d.getTime())) return
+    const bucket = bucketMap.get(`${d.getFullYear()}-${d.getMonth()}`)
+    if (bucket) bucket.added += 1
+    else if (d < sixMonthsAgo) baseline += 1
+  })
+  let running = baseline
+  buckets.forEach((b) => {
+    running += b.added
+    b.total = running
+  })
+  return buckets
+})
+
+const trendAdded = computed(() => trend.value.reduce((sum, item) => sum + item.added, 0))
+const currentMonthAdded = computed(() => trend.value[trend.value.length - 1]?.added || 0)
+const trendMax = computed(() => Math.max(...trend.value.map((item) => item.total), 1))
+const barHeight = (value) => (value ? `${Math.max((value / trendMax.value) * 100, 8)}%` : '0%')
+
 const percent = (count) => {
   const total = stats.value.totalAlgorithms || 1
   return Math.round((count / total) * 100)
@@ -227,9 +376,19 @@ const fetchModels = async () => {
   models.value = await listModels({})
 }
 
+const fetchAlgorithms = async () => {
+  try {
+    const res = await listAlgorithms({ limit: 100, offset: 0 })
+    algorithms.value = res.list || []
+  } catch {
+    algorithms.value = []
+  }
+}
+
 const reload = () => {
   fetchData()
   fetchModels()
+  fetchAlgorithms()
 }
 
 onMounted(reload)
@@ -317,7 +476,76 @@ onMounted(reload)
 .cat-fill.tone-1 { background: linear-gradient(90deg, #12a3bf, #22c08a); }
 .cat-fill.tone-2 { background: linear-gradient(90deg, #f5a623, #ff7a59); }
 
-.recent-card { margin-top: 20px; }
+.trend-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  height: 168px;
+  padding: 10px 6px 0;
+}
+.trend-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.trend-total { font-size: 12px; color: var(--ink-3); }
+.trend-bar { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.trend-fill {
+  width: 100%;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, #6f8cff, #4c6fff);
+  box-shadow: 0 6px 14px rgba(76, 111, 255, 0.18);
+  transition: height 0.3s ease;
+}
+.trend-col:hover .trend-fill { background: linear-gradient(180deg, #8da4ff, #3d5df4); }
+.trend-label { font-size: 12px; color: var(--ink-3); }
+.trend-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 26px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.trend-summary b { color: var(--ink); font-size: 14px; margin-left: 2px; }
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.rank-row:last-child { border-bottom: none; }
+.rank-row:hover { background: rgba(76, 111, 255, 0.04); }
+.rank-no {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+  background: var(--el-fill-color-light);
+  flex-shrink: 0;
+}
+.rank-no.rank-1 { color: #8a5b00; background: linear-gradient(135deg, #ffe8ad, #ffd36e); }
+.rank-no.rank-2 { color: #5b6472; background: linear-gradient(135deg, #eef1f6, #d9e0ea); }
+.rank-no.rank-3 { color: #8a4d2a; background: linear-gradient(135deg, #ffe2cf, #ffc7a3); }
+.rank-info { flex: 1; min-width: 0; }
+.rank-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rank-meta { margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+.rank-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+.rank-sub { font-size: 11px; color: var(--ink-3); }
 .recent-row {
   display: flex;
   align-items: center;
