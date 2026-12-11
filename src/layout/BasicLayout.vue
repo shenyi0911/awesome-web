@@ -48,6 +48,17 @@
           <span class="title">{{ currentTitle }}</span>
         </div>
         <div class="header-right">
+          <!-- 离线版专用：从中心版一键同步算法、版本与文件 -->
+          <el-button
+            v-if="deployMode === 'offline'"
+            class="sync-action"
+            size="small"
+            :loading="syncing"
+            @click="runSync"
+          >
+            <el-icon v-if="!syncing"><Refresh /></el-icon>
+            <span>一键同步</span>
+          </el-button>
           <button class="theme-toggle" title="切换明暗主题" @click="toggleTheme">
             <el-icon><Moon v-if="!isDark" /><Sunny v-else /></el-icon>
           </button>
@@ -72,9 +83,15 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
+import ElMessageBox from 'element-plus/es/components/message-box/index'
+import 'element-plus/es/components/message-box/style/css'
+import { pullSync } from '../api/sync'
 
 const route = useRoute()
 const health = ref('unknown')
+// 后端通过 /health 返回部署形态；只有离线版展示「一键同步」。
+const deployMode = ref('central')
+const syncing = ref(false)
 
 // 明暗主题：跟随本地偏好/上次选择，写入 html.dark 并持久化
 const isDark = ref(false)
@@ -92,10 +109,57 @@ const healthState = computed(() => ({ up: 'is-up', down: 'is-down', unknown: 'is
 
 const checkHealth = async () => {
   try {
-    const res = await fetch('/ready', { signal: AbortSignal.timeout(4000) })
-    health.value = res.ok ? 'up' : 'down'
+    // /ready 决定状态灯；/health 只用于读取部署形态（离线版才显示同步按钮）。
+    const [readyRes, healthRes] = await Promise.all([
+      fetch('/ready', { signal: AbortSignal.timeout(4000) }),
+      fetch('/health', { signal: AbortSignal.timeout(4000) })
+    ])
+    health.value = readyRes.ok ? 'up' : 'down'
+    if (healthRes.ok) {
+      const body = await healthRes.json()
+      deployMode.value = body?.data?.deployMode || 'central'
+    }
   } catch {
     health.value = 'down'
+  }
+}
+
+// 一键同步：确认后调用后端拉取中心数据，完成后刷新页面展示最新列表。
+const runSync = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '将从中心版拉取算法、版本与文件，并以中心数据覆盖本地同名数据。同步期间请勿重复操作。',
+      '一键同步',
+      { type: 'warning', confirmButtonText: '开始同步', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  syncing.value = true
+  try {
+    const res = await pullSync()
+    const parts = [
+      `更新算法 ${res.algorithmsUpdated} 个`,
+      `下载文件 ${res.filesDownloaded} 个`
+    ]
+    if (res.algorithmsSkipped) parts.push(`跳过未变化算法 ${res.algorithmsSkipped} 个`)
+    if (res.filesSkipped) parts.push(`跳过未变化文件 ${res.filesSkipped} 个`)
+    const summary = parts.join('，')
+    if (res.errors?.length) {
+      const first = res.errors[0]
+      await ElMessageBox.alert(
+        `${summary}。\n${res.errors.length} 个算法同步失败，例如 ${first.code || '未知算法'}：${first.error}`,
+        '同步完成（部分失败）',
+        { type: 'warning' }
+      )
+    } else {
+      await ElMessageBox.alert(summary, '同步完成', { type: 'success' })
+    }
+    window.location.reload()
+  } catch {
+    // 错误提示已由 request 拦截器统一弹出
+  } finally {
+    syncing.value = false
   }
 }
 
@@ -255,6 +319,8 @@ const openMonitoring = () => {
 }
 .header-left { display: flex; align-items: center; gap: 10px; }
 .header-right { display: flex; align-items: center; gap: 18px; }
+.sync-action { font-weight: 500; }
+.sync-action .el-icon { margin-right: 4px; }
 .theme-toggle {
   width: 34px;
   height: 34px;
