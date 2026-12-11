@@ -207,8 +207,8 @@ const openMonitoring = () => {
   display: flex;
   align-items: center;
   height: 46px;
-  margin: 4px 12px 0;
-  padding: 0 18px;
+  margin: 0 12px 6px;
+  padding: 0 20px;
   border-radius: 12px;
   color: #9db0c8;
   font-size: 14px;
@@ -217,7 +217,13 @@ const openMonitoring = () => {
   z-index: 1;
   transition: background-color 0.2s, color 0.2s;
 }
-.external-menu-item .el-icon { margin-right: 8px; }
+.external-menu-item .el-icon {
+  width: 24px;
+  margin-right: 5px;
+  font-size: 18px;
+  justify-content: center;
+  flex-shrink: 0;
+}
 .external-menu-item:hover { background: rgba(255, 255, 255, 0.06); color: #fff; }
 .aside-footer {
   margin-top: auto;
