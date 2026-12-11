@@ -169,7 +169,7 @@
 
     <!-- 新增模型 -->
     <el-dialog v-model="createVisible" title="注册 AI 模型" width="640px" align-center :lock-scroll="false">
-      <el-form ref="createFormRef" :model="form" :rules="createRules" label-width="110px">
+      <el-form ref="createFormRef" :model="form" :rules="createRules" label-position="left" label-width="110px">
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="模型名称" prop="name">
@@ -264,7 +264,7 @@
 
     <!-- 编辑模型 -->
     <el-dialog v-model="editVisible" title="编辑模型" width="560px" align-center :lock-scroll="false">
-      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="110px">
+      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-position="left" label-width="110px">
         <el-form-item label="模型名称" prop="name">
           <el-input v-model="editForm.name" />
         </el-form-item>

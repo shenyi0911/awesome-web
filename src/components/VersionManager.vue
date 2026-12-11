@@ -40,7 +40,7 @@
 
     <!-- 新建版本 -->
     <el-dialog v-model="createVisible" title="新建版本" width="520px" :lock-scroll="false">
-      <el-form ref="cFormRef" :model="cForm" :rules="cRules" label-width="90px">
+      <el-form ref="cFormRef" :model="cForm" :rules="cRules" label-position="left" label-width="90px">
         <el-form-item label="算法ID">
           <el-input :model-value="algorithmId" disabled />
         </el-form-item>
@@ -89,7 +89,7 @@
 
     <!-- 编辑版本（仅草稿） -->
     <el-dialog v-model="editVisible" title="编辑版本" width="520px" :lock-scroll="false" align-center>
-      <el-form ref="eFormRef" :model="eForm" :rules="eRules" label-width="90px">
+      <el-form ref="eFormRef" :model="eForm" :rules="eRules" label-position="left" label-width="90px">
         <el-form-item label="版本号">
           <div class="readonly-text">{{ eForm.version }}</div>
         </el-form-item>

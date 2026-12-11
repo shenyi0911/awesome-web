@@ -25,6 +25,8 @@ import { ElEmpty } from 'element-plus/es/components/empty/index'
 import 'element-plus/es/components/empty/style/css'
 import { ElForm, ElFormItem } from 'element-plus/es/components/form/index'
 import 'element-plus/es/components/form/style/css'
+// 组件入口只带 el-form.css，表单项布局样式在 el-form-item.css 中，需显式补齐
+import 'element-plus/theme-chalk/el-form-item.css'
 import { ElIcon } from 'element-plus/es/components/icon/index'
 import 'element-plus/es/components/icon/style/css'
 import { ElInput } from 'element-plus/es/components/input/index'

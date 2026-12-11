@@ -226,7 +226,7 @@
 
     <!-- 新建版本 -->
     <el-dialog v-model="versionVisible" title="新建模型版本" width="680px" align-center :lock-scroll="false">
-      <el-form ref="versionFormRef" :model="versionForm" :rules="versionRules" label-width="110px">
+      <el-form ref="versionFormRef" :model="versionForm" :rules="versionRules" label-position="left" label-width="110px">
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="版本号" prop="version">
@@ -308,7 +308,7 @@
 
     <!-- 上传模型文件 -->
     <el-dialog v-model="uploadVisible" title="上传模型文件" width="560px" align-center :lock-scroll="false" @closed="onUploadClosed">
-      <el-form label-width="90px">
+      <el-form label-position="left" label-width="90px">
         <el-form-item label="文件类型">
           <el-radio-group v-model="uploadType">
             <el-radio v-for="t in fileTypes" :key="t.value" :value="t.value">{{ t.label }}</el-radio>

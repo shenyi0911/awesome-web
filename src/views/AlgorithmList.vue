@@ -127,7 +127,7 @@
 
     <!-- 新增算法弹窗 -->
     <el-dialog v-model="createVisible" title="新增算法" width="560px" align-center :lock-scroll="false">
-      <el-form ref="createFormRef" :model="form" :rules="createRules" label-width="110px">
+      <el-form ref="createFormRef" :model="form" :rules="createRules" label-position="left" label-width="110px">
         <el-form-item label="名称" prop="name">
           <el-input v-model="form.name" placeholder="中文/字母/数字" />
         </el-form-item>
@@ -168,7 +168,7 @@
 
     <!-- 编辑算法弹窗 -->
     <el-dialog v-model="editVisible" title="编辑算法" width="560px" align-center :lock-scroll="false">
-      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-width="110px">
+      <el-form ref="editFormRef" :model="editForm" :rules="editRules" label-position="left" label-width="110px">
         <el-form-item label="名称" prop="name">
           <el-input v-model="editForm.name" />
         </el-form-item>
@@ -473,7 +473,17 @@ onMounted(fetchList)
 .file-list li::marker { color: #909399; }
 .version-line { display: flex; align-items: center; }
 /* tooltip 包裹层打断了 el-button 相邻 margin 规则，手动补齐与左侧按钮相同的 12px 间距 */
-.del-wrap { margin-left: 12px; }
+.del-wrap {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 12px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.del-wrap .el-button {
+  margin-left: 0;
+  vertical-align: middle;
+}
 .el-form-item__label { white-space: nowrap; }
 
 /* 卡片视图 */
