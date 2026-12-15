@@ -45,6 +45,8 @@ import { ElProgress } from 'element-plus/es/components/progress/index'
 import 'element-plus/es/components/progress/style/css'
 import { ElRadio, ElRadioButton, ElRadioGroup } from 'element-plus/es/components/radio/index'
 import 'element-plus/es/components/radio/style/css'
+// 组件入口只带 el-radio.css，按钮式单选的胶囊样式在 el-radio-button.css 中，需显式补齐
+import 'element-plus/theme-chalk/el-radio-button.css'
 import { ElRow } from 'element-plus/es/components/row/index'
 import 'element-plus/es/components/row/style/css'
 import { ElSegmented } from 'element-plus/es/components/segmented/index'

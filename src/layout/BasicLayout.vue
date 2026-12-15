@@ -43,10 +43,6 @@
     </el-aside>
     <el-container>
       <el-header class="header">
-        <div class="header-left">
-          <span class="header-accent"></span>
-          <span class="title">{{ currentTitle }}</span>
-        </div>
         <div class="header-right">
           <!-- 离线版专用：从中心版一键同步算法、版本与文件 -->
           <el-button
@@ -194,7 +190,6 @@ const activeMenu = computed(() => {
   if (route.path.startsWith('/models/')) return '/models'
   return route.path
 })
-const currentTitle = computed(() => route.meta.title || '算法库管理平台')
 
 // Grafana 地址可通过 VITE_GRAFANA_URL 覆盖，默认本地 Prometheus + Grafana 环境
 const grafanaURL = import.meta.env.VITE_GRAFANA_URL || 'http://localhost:3000'
@@ -311,13 +306,12 @@ const openMonitoring = () => {
 .header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   height: 60px;
   background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid rgba(230, 235, 245, 0.9);
 }
-.header-left { display: flex; align-items: center; gap: 10px; }
 .header-right { display: flex; align-items: center; gap: 18px; }
 .sync-action { font-weight: 500; }
 .sync-action .el-icon { margin-right: 4px; }
@@ -347,13 +341,6 @@ html.dark .theme-toggle:hover {
   background: #242f48;
   color: #fff;
 }
-.header-accent {
-  width: 4px;
-  height: 18px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #4c6fff, #8d6dff);
-}
-.title { font-size: 17px; font-weight: 600; color: #1e2a3b; }
 .header-date { color: #8a95a6; font-size: 13px; letter-spacing: 0.3px; }
 .status-pill {
   display: flex;

@@ -3,49 +3,51 @@
     <div class="debug-grid">
       <div class="debug-left">
     <!-- 方法选择 + 路由（同一行） -->
-    <div class="top-row">
-      <div class="meta-row">
-        <label class="meta-label">方法名</label>
-        <el-select
-          v-model="method"
-          filterable
-          placeholder="选择方法（来自算法契约）"
-          class="method-select"
-        >
-          <el-option v-for="m in methodOptions" :key="m" :label="m" :value="m" />
-        </el-select>
-        <span v-if="methodLoading" class="meta-hint">加载契约中…</span>
+    <div class="method-bar">
+      <div class="top-row">
+        <div class="meta-row">
+          <label class="meta-label">方法名</label>
+          <el-select
+            v-model="method"
+            filterable
+            placeholder="选择方法（来自算法契约）"
+            class="method-select"
+          >
+            <el-option v-for="m in methodOptions" :key="m" :label="m" :value="m" />
+          </el-select>
+          <span v-if="methodLoading" class="meta-hint">加载契约中…</span>
+        </div>
+
+        <!-- 路由（POST 方法徽章 + 代码芯片） -->
+        <div v-if="method" class="route-line">
+          <el-tag :type="verbTagType" class="method-badge">{{ (currentMethod?.verb || 'POST').toUpperCase() }}</el-tag>
+          <code class="route-url" :title="endpointUrl">{{ endpointUrl }}</code>
+          <el-button link type="primary" size="small" class="copy-route" @click="copyRoute">
+            <el-icon><CopyDocument /></el-icon><span class="copy-text">复制</span>
+          </el-button>
+        </div>
+        <div v-else class="route-line route-empty">选择方法后显示完整调用路由</div>
       </div>
 
-      <!-- 路由（POST 方法徽章 + 代码芯片） -->
-      <div v-if="method" class="route-line">
-        <el-tag :type="verbTagType" class="method-badge">{{ (currentMethod?.verb || 'POST').toUpperCase() }}</el-tag>
-        <code class="route-url">{{ endpointUrl }}</code>
-        <el-button link type="primary" size="small" class="copy-route" @click="copyRoute">
+      <!-- 会话：仅对有状态算法显示。留空=新建会话；填入 sessionId=进入指定会话 -->
+      <div v-if="stateful" class="session-row">
+        <span class="meta-label">Session ID</span>
+        <el-input
+          v-model="sessionId"
+          size="small"
+          clearable
+          placeholder="留空=新建会话；填入 sessionId=进入指定会话"
+          class="session-input"
+        />
+        <el-button link type="primary" size="small" :disabled="!sessionId" @click="copySession">
           <el-icon><CopyDocument /></el-icon><span class="copy-text">复制</span>
         </el-button>
       </div>
-      <div v-else class="route-line route-empty">选择方法后显示完整调用路由</div>
-    </div>
-
-    <!-- 会话：仅对有状态算法显示。留空=新建会话；填入 sessionId=进入指定会话 -->
-    <div v-if="stateful" class="session-row">
-      <span class="meta-label">Session ID</span>
-      <el-input
-        v-model="sessionId"
-        size="small"
-        clearable
-        placeholder="留空=新建会话；填入 sessionId=进入指定会话"
-        class="session-input"
-      />
-      <el-button link type="primary" size="small" :disabled="!sessionId" @click="copySession">
-        <el-icon><CopyDocument /></el-icon><span class="copy-text">复制</span>
-      </el-button>
     </div>
 
     <!-- 参数说明（可编辑：含输入值列 + 调用） -->
-    <section v-if="currentMethod" class="doc-section">
-      <div class="section-head">
+    <section v-if="currentMethod" class="doc-card">
+      <div class="doc-head">
         <span class="section-title">参数说明</span>
         <span class="section-sub">来自算法契约 · {{ currentMethod.params?.length || 0 }} 个入参</span>
         <div class="section-actions">
@@ -57,12 +59,108 @@
         </div>
       </div>
 
-      <!-- 表单模式：分级参数表，叶子行可直接输入 -->
-      <template v-if="mode === 'form'">
-        <div v-if="paramTreeRows.length" class="param-table editable">
+      <div class="doc-body">
+        <!-- 表单模式：分级参数表，叶子行可直接输入 -->
+        <template v-if="mode === 'form'">
+          <div v-if="paramTreeRows.length" class="param-table editable">
+            <div class="pt-head">
+              <span class="c-key">参数</span>
+              <span class="c-input">输入值</span>
+              <span class="c-type">类型</span>
+              <span class="c-req">必填</span>
+              <span class="c-unit">单位</span>
+              <span class="c-enum">枚举</span>
+              <span class="c-desc">说明</span>
+            </div>
+            <div
+              v-for="row in paramTreeRows"
+              :key="row.key"
+              class="pt-row"
+              :class="{ 'is-group': row.composite }"
+            >
+              <span class="c-key" :style="{ paddingLeft: row.depth * 18 + 4 + 'px' }">
+                <span v-if="row.hasKids" class="caret" @click="toggleGroup(row.key)">{{ row.open ? '▾' : '▸' }}</span>
+                <span v-else class="caret-spacer"></span>
+                <code :title="row.node.fullKey">{{ row.node.name }}</code>
+              </span>
+              <!-- 输入值列：叶子按类型渲染控件，分组行（含无子字段的对象/数组）留空 -->
+              <span class="c-input">
+                <template v-if="row.composite">—</template>
+                <template v-else>
+                  <el-switch
+                    v-if="row.node.type === 'boolean'"
+                    :model-value="paramValues[row.node.fullKey] === 'true'"
+                    @change="v => setVal(row.node.fullKey, v ? 'true' : 'false')"
+                  />
+                  <el-select
+                    v-else-if="row.node.enum && row.node.enum.length"
+                    :model-value="paramValues[row.node.fullKey] || ''"
+                    @change="v => setVal(row.node.fullKey, v)"
+                    placeholder="选择"
+                    size="small"
+                    class="input-cell"
+                  >
+                    <el-option v-for="e in row.node.enum" :key="e" :label="e" :value="e" />
+                  </el-select>
+                  <el-input
+                    v-else
+                    :model-value="paramValues[row.node.fullKey] || ''"
+                    @input="v => setVal(row.node.fullKey, v)"
+                    :placeholder="valuePlaceholder(row.node.type)"
+                    :type="row.node.type === 'number' ? 'number' : 'text'"
+                    size="small"
+                    class="input-cell"
+                    :class="{ 'is-invalid': isRequiredEmpty(row.node) }"
+                  />
+                </template>
+              </span>
+              <span class="c-type"><span class="type-chip" :class="{ 'is-group': row.composite }">{{ row.node.type }}</span></span>
+              <span class="c-req">
+                <template v-if="row.hasKids">—</template>
+                <el-tag v-else-if="row.node.required" type="danger" size="small" effect="plain">必填</el-tag>
+                <el-tag v-else type="info" size="small" effect="plain">可选</el-tag>
+              </span>
+              <span class="c-unit">{{ row.hasKids ? '—' : (row.node.unit || '—') }}</span>
+              <span class="c-enum">
+                <template v-if="!row.hasKids && row.node.enum && row.node.enum.length">
+                  <el-tag v-for="e in row.node.enum" :key="e" size="small" class="enum-tag">{{ e }}</el-tag>
+                </template>
+                <span v-else class="muted">—</span>
+              </span>
+              <span class="c-desc">
+                <template v-if="row.hasKids">（{{ row.node.type === 'array' ? '数组' : '对象' }} · 含 {{ row.node.children.length }} 项）</template>
+                <template v-else-if="row.composite">{{ row.node.desc || `（${row.node.type === 'array' ? '数组' : '对象'} · 未定义子项）` }}</template>
+                <template v-else>{{ row.node.desc || '—' }}</template>
+              </span>
+            </div>
+          </div>
+          <el-empty v-else description="该方法未提供结构化参数说明" :image-size="46" />
+        </template>
+
+        <!-- JSON 模式：整段粘贴请求体 -->
+        <template v-else>
+          <el-input
+            v-model="jsonText"
+            type="textarea"
+            :rows="14"
+            placeholder='粘贴完整 JSON 请求体，例如：&#10;{&#10;  "unit": { "gravity": "g", "magnetic": "nT" },&#10;  "params": { "gravity": { "x": 0.043, "y": 0.062, "z": 0.997 } }&#10;}'
+            class="json-input"
+            spellcheck="false"
+          />
+        </template>
+      </div>
+    </section>
+
+    <!-- 返回字段（只读分级树） -->
+    <section v-if="resultTreeRows.length" class="doc-card">
+      <div class="doc-head">
+        <span class="section-title">返回字段</span>
+        <span class="section-sub">{{ resultTreeRows.length }} 个节点</span>
+      </div>
+      <div class="doc-body">
+        <div class="param-table">
           <div class="pt-head">
-            <span class="c-key">参数</span>
-            <span class="c-input">输入值</span>
+            <span class="c-key">字段</span>
             <span class="c-type">类型</span>
             <span class="c-req">必填</span>
             <span class="c-unit">单位</span>
@@ -70,7 +168,7 @@
             <span class="c-desc">说明</span>
           </div>
           <div
-            v-for="row in paramTreeRows"
+            v-for="row in resultTreeRows"
             :key="row.key"
             class="pt-row"
             :class="{ 'is-group': row.hasKids }"
@@ -79,37 +177,6 @@
               <span v-if="row.hasKids" class="caret" @click="toggleGroup(row.key)">{{ row.open ? '▾' : '▸' }}</span>
               <span v-else class="caret-spacer"></span>
               <code :title="row.node.fullKey">{{ row.node.name }}</code>
-            </span>
-            <!-- 输入值列：叶子按类型渲染控件，分组行留空 -->
-            <span class="c-input">
-              <template v-if="row.hasKids">—</template>
-              <template v-else>
-                <el-switch
-                  v-if="row.node.type === 'boolean'"
-                  :model-value="paramValues[row.node.fullKey] === 'true'"
-                  @change="v => setVal(row.node.fullKey, v ? 'true' : 'false')"
-                />
-                <el-select
-                  v-else-if="row.node.enum && row.node.enum.length"
-                  :model-value="paramValues[row.node.fullKey] || ''"
-                  @change="v => setVal(row.node.fullKey, v)"
-                  placeholder="选择"
-                  size="small"
-                  class="input-cell"
-                >
-                  <el-option v-for="e in row.node.enum" :key="e" :label="e" :value="e" />
-                </el-select>
-                <el-input
-                  v-else
-                  :model-value="paramValues[row.node.fullKey] || ''"
-                  @input="v => setVal(row.node.fullKey, v)"
-                  :placeholder="valuePlaceholder(row.node.type)"
-                  :type="row.node.type === 'number' ? 'number' : 'text'"
-                  size="small"
-                  class="input-cell"
-                  :class="{ 'is-invalid': isRequiredEmpty(row.node) }"
-                />
-              </template>
             </span>
             <span class="c-type"><span class="type-chip" :class="{ 'is-group': row.hasKids }">{{ row.node.type }}</span></span>
             <span class="c-req">
@@ -130,84 +197,26 @@
             </span>
           </div>
         </div>
-        <el-empty v-else description="该方法未提供结构化参数说明" :image-size="46" />
-      </template>
-
-      <!-- JSON 模式：整段粘贴请求体 -->
-      <template v-else>
-        <el-input
-          v-model="jsonText"
-          type="textarea"
-          :rows="14"
-          placeholder='粘贴完整 JSON 请求体，例如：&#10;{&#10;  "unit": { "gravity": "g", "magnetic": "nT" },&#10;  "params": { "gravity": { "x": 0.043, "y": 0.062, "z": 0.997 } }&#10;}'
-          class="json-input"
-          spellcheck="false"
-        />
-      </template>
-
+      </div>
     </section>
-
-    <!-- 返回字段（只读分级树） -->
-    <template v-if="resultTreeRows.length">
-      <div class="section-head result-head">
-        <span class="section-title">返回字段</span>
-        <span class="section-sub">{{ resultTreeRows.length }} 个节点</span>
-      </div>
-      <div class="param-table">
-        <div class="pt-head">
-          <span class="c-key">字段</span>
-          <span class="c-type">类型</span>
-          <span class="c-req">必填</span>
-          <span class="c-unit">单位</span>
-          <span class="c-enum">枚举</span>
-          <span class="c-desc">说明</span>
-        </div>
-        <div
-          v-for="row in resultTreeRows"
-          :key="row.key"
-          class="pt-row"
-          :class="{ 'is-group': row.hasKids }"
-        >
-          <span class="c-key" :style="{ paddingLeft: row.depth * 18 + 4 + 'px' }">
-            <span v-if="row.hasKids" class="caret" @click="toggleGroup(row.key)">{{ row.open ? '▾' : '▸' }}</span>
-            <span v-else class="caret-spacer"></span>
-            <code :title="row.node.fullKey">{{ row.node.name }}</code>
-          </span>
-          <span class="c-type"><span class="type-chip" :class="{ 'is-group': row.hasKids }">{{ row.node.type }}</span></span>
-          <span class="c-req">
-            <template v-if="row.hasKids">—</template>
-            <el-tag v-else-if="row.node.required" type="danger" size="small" effect="plain">必填</el-tag>
-            <el-tag v-else type="info" size="small" effect="plain">可选</el-tag>
-          </span>
-          <span class="c-unit">{{ row.hasKids ? '—' : (row.node.unit || '—') }}</span>
-          <span class="c-enum">
-            <template v-if="!row.hasKids && row.node.enum && row.node.enum.length">
-              <el-tag v-for="e in row.node.enum" :key="e" size="small" class="enum-tag">{{ e }}</el-tag>
-            </template>
-            <span v-else class="muted">—</span>
-          </span>
-          <span class="c-desc">
-            <template v-if="row.hasKids">（{{ row.node.type === 'array' ? '数组' : '对象' }} · 含 {{ row.node.children.length }} 项）</template>
-            <template v-else>{{ row.node.desc || '—' }}</template>
-          </span>
-        </div>
-      </div>
-    </template>
 
       </div>
       <div class="debug-right">
         <div class="right-card">
           <div class="rc-head">
             <span class="rc-title">请求预览</span>
-            <el-button link type="primary" size="small" :disabled="!method" @click="copyText(requestPreview, '请求体已复制')">
-              <el-icon><CopyDocument /></el-icon><span>复制</span>
-            </el-button>
+            <div class="rc-actions">
+              <el-button link type="primary" size="small" :disabled="!method" @click="copyText(requestPreview, '请求体已复制')">
+                <el-icon><CopyDocument /></el-icon><span>复制</span>
+              </el-button>
+              <el-button type="primary" size="small" :loading="calling" class="invoke-btn" @click="invoke">调用</el-button>
+            </div>
+          </div>
+          <div class="req-meta">
+            <span class="meta-label">POST</span>
+            <code class="req-url" :title="endpointUrl">{{ endpointUrl }}</code>
           </div>
           <pre class="req-box">{{ requestPreview }}</pre>
-          <div class="rc-foot">
-            <span class="req-hint" :title="endpointUrl">POST {{ endpointUrl }}</span>
-            <el-button type="primary" :loading="calling" class="invoke-btn" @click="invoke">调用</el-button>
-          </div>
         </div>
         <div class="right-card" v-if="resText !== ''">
           <div class="rc-head">
@@ -219,8 +228,11 @@
           </div>
           <pre class="json-box" :class="{ 'json-err': !ok }">{{ resText }}</pre>
         </div>
-        <div class="right-card" v-else>
-          <el-empty description="点击「调用」后展示响应" :image-size="64" />
+        <div class="right-card rc-empty" v-else>
+          <div class="rc-head">
+            <span class="rc-title">响应体</span>
+          </div>
+          <el-empty description="点击「调用」后展示响应" :image-size="54" />
         </div>
       </div>
     </div>
@@ -301,13 +313,17 @@ const toggleGroup = (key) => {
   collapsedGroups.value = next
 }
 
+// 对象/数组类型即使没有子字段定义，也按「分组行」展示，保持各方法的参数表口径一致
+const isCompositeType = (t) => t === 'object' || t === 'array'
+
 const flattenParamTree = (root, prefix) => {
   const out = []
   const walk = (node, depth) => {
     for (const c of node.children) {
       const hasKids = c.children && c.children.length
+      const composite = !!hasKids || isCompositeType(c.type)
       const key = prefix + c.fullKey
-      out.push({ node: c, depth, hasKids, key, open: !collapsedGroups.value.has(key) })
+      out.push({ node: c, depth, hasKids, composite, key, open: !collapsedGroups.value.has(key) })
       if (hasKids && !collapsedGroups.value.has(key)) walk(c, depth + 1)
     }
   }
@@ -481,10 +497,11 @@ const validateRequired = () => {
   const m = currentMethod.value
   if (!m || !Array.isArray(m.params)) return ''
   for (const p of m.params) {
-    if (p.required) {
-      const v = paramValues.value[p.key]
-      if (v === undefined || v === '') return `缺少必填参数：${p.key}`
-    }
+    if (!p.required) continue
+    // 契约只声明为对象/数组、未展开任何子字段时，表单无法填写，交由 JSON 模式处理
+    if (isCompositeType(p.type) && !m.params.some(x => String(x.key).startsWith(`${p.key}.`))) continue
+    const v = paramValues.value[p.key]
+    if (v === undefined || v === '') return `缺少必填参数：${p.key}`
   }
   return ''
 }
@@ -507,6 +524,10 @@ const invoke = async () => {
   const t0 = performance.now()
   const config = { timeout: 30000 }
   if (sessionId.value) config.headers = { 'X-Session-Id': sessionId.value }
+  const token = import.meta.env.VITE_API_TOKEN
+  if (token) {
+    config.headers = { ...(config.headers || {}), Authorization: `Bearer ${token}` }
+  }
   try {
     const resp = await axios.post(`/api/v1/${props.code}/${m}`, body, config)
     ok.value = true
@@ -576,18 +597,22 @@ watch(() => props.code, () => {
 
 <style scoped>
 /* ============ 根容器 ============ */
-.method-debug { padding: 2px 2px 8px; }
+.method-debug { padding: 0; }
 
 /* ============ 左右分栏 ============ */
 .debug-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 420px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 440px;
+  gap: 18px;
   align-items: start;
 }
+.debug-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
 .debug-right {
-  position: sticky;
-  top: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -603,7 +628,7 @@ watch(() => props.code, () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 13px 16px;
   border-bottom: 1px solid #f1f4fa;
 }
 .rc-title {
@@ -622,58 +647,86 @@ watch(() => props.code, () => {
   background: linear-gradient(180deg, #4c6fff, #7b5cff);
 }
 .rc-meta { display: flex; align-items: center; gap: 10px; }
+.rc-actions { display: flex; align-items: center; gap: 12px; }
+/* 请求地址：单独一行展示，避免被挤成省略号 */
+.req-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 0;
+}
+.req-meta .meta-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #8a95aa;
+}
+.req-url {
+  flex: 1;
+  min-width: 0;
+  font-family: Consolas, Menlo, monospace;
+  font-size: 11.5px;
+  color: #5a6577;
+  background: #f5f7fb;
+  border: 1px solid #edf1f8;
+  border-radius: 6px;
+  padding: 4px 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .req-box {
   margin: 0;
-  padding: 12px 16px;
+  padding: 12px 16px 14px;
   font-family: Consolas, Menlo, monospace;
   font-size: 12px;
   line-height: 1.6;
   color: #303133;
-  background: #f7f8fa;
-  max-height: 380px;
+  background: #fff;
+  max-height: 340px;
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-all;
 }
-.rc-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
-  border-top: 1px solid #f1f4fa;
-}
-.req-hint {
-  font-family: Consolas, Menlo, monospace;
-  font-size: 11px;
-  color: #8a95aa;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .right-card .json-box { max-height: 420px; margin: 0; border: none; border-radius: 0; }
+.rc-empty :deep(.el-empty) { padding: 28px 0 30px; }
+.rc-empty :deep(.el-empty__image) { opacity: 0.5; }
+.rc-empty :deep(.el-empty__description p) { font-size: 12px; color: #98a2b3; }
 html.dark .right-card {
   background: #141c2f;
   border-color: #2a3550;
 }
-html.dark .rc-head,
-html.dark .rc-foot { border-color: #242f48; }
+html.dark .rc-head { border-color: #242f48; }
 html.dark .rc-title { color: #e8edf8; }
-html.dark .req-box { background: #111a2c; color: #d5ddef; }
-html.dark .req-hint { color: #7e8ba5; }
+html.dark .req-box { background: #141c2f; color: #d5ddef; }
+html.dark .req-url {
+  color: #9fb1d8;
+  background: #1b2438;
+  border-color: #2a3550;
+}
+html.dark .rc-empty :deep(.el-empty__description p) { color: #7e8ba5; }
 
 @media (max-width: 1280px) {
   .debug-grid { grid-template-columns: 1fr; }
-  .debug-right { position: static; }
 }
 
-/* ============ 方法选择行 ============ */
+/* ============ 方法工具条 ============ */
+.method-bar {
+  padding: 14px 18px;
+  background: #fff;
+  border: 1px solid #edf1f8;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(23, 35, 59, 0.05);
+}
+html.dark .method-bar {
+  background: #141c2f;
+  border-color: #2a3550;
+}
 /* ============ 方法名 + 路由 同一行 ============ */
 .top-row {
   display: flex;
   align-items: center;
   gap: 18px;
-  margin-bottom: 12px;
   flex-wrap: nowrap;
 }
 .meta-row {
@@ -732,7 +785,7 @@ html.dark .req-hint { color: #7e8ba5; }
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-top: 12px;
 }
 .session-row .meta-label { flex: none; }
 .session-input {
@@ -756,27 +809,37 @@ html.dark .req-hint { color: #7e8ba5; }
 }
 .copy-route .copy-text { margin-left: 1px; }
 
-/* ============ 文档区（参数说明 / 返回字段） ============ */
-.doc-section { margin: 4px 0 18px; }
-
-.section-head {
+/* ============ 文档卡片（参数说明 / 返回字段） ============ */
+.doc-card {
+  background: #fff;
+  border: 1px solid #edf1f8;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(23, 35, 59, 0.05);
+  overflow: hidden;
+}
+.doc-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 18px 0 10px;
-  padding-left: 10px;
-  border-left: 3px solid #409eff;
+  padding: 12px 18px;
+  border-bottom: 1px solid #f1f4fa;
 }
 .section-title {
-  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 700;
   color: #303133;
 }
-.section-sub {
-  font-size: 12px;
-  color: #909399;
+.section-title::before {
+  content: '';
+  width: 3px;
+  height: 13px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #4c6fff, #7b5cff);
 }
-.result-head { border-left-color: #67c23a; }
+.section-sub { font-size: 12px; color: #98a2b3; }
 /* 参数说明表头右侧：模式切换 + 填充 + 调用 */
 .section-actions {
   margin-left: auto;
@@ -785,9 +848,18 @@ html.dark .req-hint { color: #7e8ba5; }
   gap: 10px;
 }
 .mode-switch { flex: none; }
+.doc-body .param-table { border: none; border-radius: 0; }
+.doc-body .json-input { padding: 14px 16px; }
+.doc-body :deep(.el-empty) { padding: 24px 0; }
+html.dark .doc-card {
+  background: #141c2f;
+  border-color: #2a3550;
+}
+html.dark .doc-head { border-bottom-color: #242f48; }
+html.dark .section-sub { color: #7e8ba5; }
 .invoke-btn {
   font-weight: 600;
-  padding: 8px 22px;
+  padding: 5px 20px;
   box-shadow: 0 2px 6px rgba(64, 158, 255, 0.25);
 }
 
@@ -801,23 +873,23 @@ html.dark .req-hint { color: #7e8ba5; }
 /* 可编辑（参数说明）：7 列含「输入值」 */
 .param-table.editable .pt-head,
 .param-table.editable .pt-row {
-  grid-template-columns: minmax(150px, 1.4fr) minmax(150px, 1.3fr) 80px 60px 96px minmax(96px, 0.9fr) minmax(130px, 1.3fr);
+  grid-template-columns: minmax(160px, 1.3fr) minmax(190px, 1.5fr) 84px 60px 88px minmax(100px, 0.9fr) minmax(170px, 1.5fr);
 }
 /* 只读（返回字段）：6 列 */
 .param-table .pt-head,
 .param-table .pt-row {
   display: grid;
   grid-template-columns: minmax(160px, 1.5fr) 92px 70px 116px minmax(110px, 1fr) minmax(150px, 1.4fr);
-  gap: 12px;
+  gap: 14px;
   align-items: center;
-  padding: 9px 14px;
+  padding: 10px 18px;
 }
 .pt-head {
-  background: #f5f7fa;
+  background: #f8fafd;
   font-size: 12px;
   font-weight: 600;
-  color: #606266;
-  border-bottom: 1px solid #ebeef5;
+  color: #7b869c;
+  border-bottom: 1px solid #eef2f8;
 }
 .pt-row {
   font-size: 13px;
@@ -826,9 +898,9 @@ html.dark .req-hint { color: #7e8ba5; }
   transition: background 0.15s;
 }
 .pt-row:last-child { border-bottom: none; }
-.pt-row:hover { background: #f0f7ff; }
+.pt-row:hover { background: #f6f9ff; }
 .pt-row.is-group { background: #fbfaff; }
-.pt-row.is-group:hover { background: #f3effe; }
+.pt-row.is-group:hover { background: #f4f0fe; }
 .c-key {
   display: flex;
   align-items: center;
