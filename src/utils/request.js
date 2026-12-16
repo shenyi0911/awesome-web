@@ -9,6 +9,16 @@ const service = axios.create({
   timeout: 10000
 })
 
+// 后端开启鉴权时（auth.token 非空）统一注入 Bearer token；未配置则不带。
+service.interceptors.request.use((config) => {
+  const token = import.meta.env.VITE_API_TOKEN
+  if (token) {
+    config.headers = config.headers || {}
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
 service.interceptors.response.use(
   (response) => {
     const res = response.data
