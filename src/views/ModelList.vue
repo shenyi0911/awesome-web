@@ -83,7 +83,8 @@
         </el-table-column>
         <el-table-column label="运行状态" width="110">
           <template #default="{ row }">
-            <el-tag v-if="hasRunning(row)" size="small" type="success">运行中</el-tag>
+            <el-tag v-if="row.deployed" size="small" effect="plain">平台托管</el-tag>
+            <el-tag v-else-if="hasRunning(row)" size="small" type="success">运行中</el-tag>
             <span v-else class="muted-text">未加载</span>
           </template>
         </el-table-column>
@@ -108,8 +109,10 @@
         <el-table-column label="操作" width="170">
           <template #default="{ row }">
             <el-button link type="primary" @click="goDetail(row)">详情</el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+            <template v-if="!row.deployed">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -123,7 +126,8 @@
               <div class="model-name">{{ row.name }}</div>
               <div class="model-code">{{ row.code || '-' }}</div>
             </div>
-            <el-tag v-if="hasRunning(row)" size="small" type="success" class="run-tag">运行中</el-tag>
+            <el-tag v-if="row.deployed" size="small" effect="plain" class="run-tag">平台托管</el-tag>
+            <el-tag v-else-if="hasRunning(row)" size="small" type="success" class="run-tag">运行中</el-tag>
           </div>
           <div class="model-version">
             <span class="ver-label">当前版本</span>
@@ -149,8 +153,10 @@
           </div>
           <div class="model-actions" @click.stop>
             <el-button link type="primary" @click="goDetail(row)">详情</el-button>
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+            <template v-if="!row.deployed">
+              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+              <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+            </template>
           </div>
         </div>
         <el-empty v-if="!loading && !pagedData.length" description="暂无模型，点击右上角「注册模型」" />
@@ -300,6 +306,7 @@ import 'element-plus/es/components/message/style/css'
 import ElMessageBox from 'element-plus/es/components/message-box/index'
 import 'element-plus/es/components/message-box/style/css'
 import { listModels, createModel, updateModel, deleteModel, MODEL_CATEGORIES } from '../api/model'
+import { listDeployedModels } from '../api/deployedModel'
 
 const router = useRouter()
 const loading = ref(false)
@@ -369,7 +376,17 @@ const accuracyColor = (v) => (v >= 95 ? '#2fa96b' : v >= 90 ? '#3b6cff' : '#e6a2
 const fetchList = async () => {
   loading.value = true
   try {
-    let list = await listModels({ name: query.name, code: query.code, category: query.category })
+    const [localModels, deployed] = await Promise.all([
+      listModels({ name: query.name, code: query.code, category: query.category }),
+      listDeployedModels()
+    ])
+    const deployedCodes = new Set(deployed.map(m => m.code))
+    const matchedDeployments = deployed.filter(m =>
+      m.name.toLowerCase().includes(query.name.trim().toLowerCase()) &&
+      m.code.toLowerCase().includes(query.code.trim().toLowerCase()) &&
+      (!query.category || m.category === query.category)
+    )
+    let list = [...matchedDeployments, ...localModels.filter(m => !deployedCodes.has(m.code))]
     if (query.status) list = list.filter((m) => latestOf(m)?.status === query.status)
     tableData.value = list
     const maxPage = Math.max(1, Math.ceil(tableData.value.length / limit.value))
@@ -383,7 +400,9 @@ const onSearch = () => { page.value = 1; fetchList() }
 const onReset = () => { query.name = ''; query.code = ''; query.category = ''; query.status = ''; page.value = 1; fetchList() }
 const onPageChange = (p) => { page.value = p }
 
-const goDetail = (row) => router.push(`/models/${row.id}`)
+const goDetail = (row) => row.deployed
+  ? router.push({ name: 'deployed-model', params: { code: row.code } })
+  : router.push(`/models/${row.id}`)
 
 const resetCreateForm = () => {
   Object.assign(form, {

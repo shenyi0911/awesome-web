@@ -5,6 +5,6 @@ export function getDashboard() {
   return request({ url: '/info/dashboard', method: 'get' })
 }
 
-export function getAlgorithmInfo(id) {
-  return request({ url: `/info/algorithms/${id}`, method: 'get' })
+export function getAlgorithmInfo(id, config = {}) {
+  return request({ url: `/info/algorithms/${id}`, method: 'get', ...config })
 }

@@ -6,6 +6,7 @@ import AlgorithmDetail from '../views/AlgorithmDetail.vue'
 import VersionList from '../views/VersionList.vue'
 import ModelList from '../views/ModelList.vue'
 import ModelDetail from '../views/ModelDetail.vue'
+import DeployedModelDetail from '../views/DeployedModelDetail.vue'
 
 const routes = [
   {
@@ -18,6 +19,7 @@ const routes = [
       { path: 'algorithms/:id', name: 'algorithm-detail', component: AlgorithmDetail, meta: { title: '算法详情' } },
       { path: 'algorithms/:id/versions', name: 'algorithm-versions', component: VersionList, meta: { title: '版本管理' } },
       { path: 'models', name: 'models', component: ModelList, meta: { title: 'AI模型管理' } },
+      { path: 'models/deployed/:code', name: 'deployed-model', component: DeployedModelDetail, meta: { title: '模型详情' } },
       { path: 'models/:id', name: 'model-detail', component: ModelDetail, meta: { title: '模型详情' } },
     ]
   }

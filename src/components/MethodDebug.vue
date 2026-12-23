@@ -147,6 +147,7 @@
             class="json-input"
             spellcheck="false"
           />
+          <div v-if="jsonArraySummary" class="field-note">{{ jsonArraySummary }}</div>
         </template>
       </div>
     </section>
@@ -336,7 +337,10 @@ const resultTreeRows = computed(() => flattenParamTree(buildParamTree(currentMet
 
 // ---------- 输入值存储（按点路径 dot-path 存值） ----------
 const paramValues = ref({}) // { [fullKey]: string }
-const setVal = (key, val) => { paramValues.value = { ...paramValues.value, [key]: val } }
+const setVal = (key, val) => {
+  paramValues.value = { ...paramValues.value, [key]: val }
+  jsonText.value = ''
+}
 const isRequiredEmpty = (node) => node.required && !(paramValues.value[node.fullKey] && paramValues.value[node.fullKey] !== '')
 
 // 必填集合（用于裁剪空值时保留必填叶子）
@@ -346,23 +350,23 @@ const requiredSet = computed(() => {
   return s
 })
 
-// 从示例请求体回填到 paramValues（按点路径匹配契约叶子）
-const setValuesFromExample = (val, prefix) => {
-  if (val && typeof val === 'object' && !Array.isArray(val)) {
-    for (const k of Object.keys(val)) setValuesFromExample(val[k], prefix ? `${prefix}.${k}` : k)
-  } else if (Array.isArray(val)) {
-    val.forEach((v, i) => setValuesFromExample(v, prefix ? `${prefix}.${i}` : `${i}`))
-  } else {
-    paramValues.value[prefix] = (val === null || val === undefined) ? '' : String(val)
-  }
-}
+const valueAtPath = (body, path) => String(path).split('.').reduce((value, key) => value?.[key], body)
+const usesUnexpandedComposite = computed(() => {
+  const params = currentMethod.value?.params || []
+  return params.some(p => isCompositeType(p.type) && !params.some(child => child.key.startsWith(`${p.key}.`)))
+})
 
 const resetToExample = () => {
-  const m = currentMethod.value
-  if (!(m && m.example && m.example.request)) return
+  const example = currentMethod.value?.example?.request
+  if (!example) return
   try {
-    paramValues.value = {}
-    setValuesFromExample(JSON.parse(m.example.request), '')
+    const body = JSON.parse(example)
+    paramValues.value = Object.fromEntries((currentMethod.value?.params || []).map(({ key }) => {
+      const value = valueAtPath(body, key)
+      return [key, value == null ? '' : typeof value === 'object' ? JSON.stringify(value) : String(value)]
+    }))
+    jsonText.value = JSON.stringify(body, null, 2)
+    if (usesUnexpandedComposite.value) mode.value = 'json'
   } catch { /* 示例非法则忽略 */ }
 }
 
@@ -418,6 +422,18 @@ const pruneEmpty = (val, path) => {
 // ---------- 模式 / JSON 文本 ----------
 const mode = ref('form') // 'form' | 'json'
 const jsonText = ref('')
+const jsonArraySummary = computed(() => {
+  try {
+    const value = JSON.parse(jsonText.value)
+    if (Array.isArray(value)) return `${value.length} 项`
+    return Object.entries(value ?? {})
+      .filter(([, field]) => Array.isArray(field))
+      .map(([key, field]) => `${key}：${field.length} 项`)
+      .join('，')
+  } catch {
+    return ''
+  }
+})
 
 watch(mode, (nv) => {
   if (nv === 'json' && !jsonText.value.trim()) {
@@ -480,28 +496,22 @@ const loadMetadata = async () => {
   }
 }
 
-// 选中方法变化：清空输入值，并用示例请求体回填（表单模式）
+// 切换方法后重新载入该方法的表单和 JSON 示例。
 watch(method, () => {
   paramValues.value = {}
-  const m = currentMethod.value
-  if (m && m.example && m.example.request) {
-    try { setValuesFromExample(JSON.parse(m.example.request), '') } catch { /* ignore */ }
-  }
-  if (mode.value === 'json') {
-    jsonText.value = (m && m.example && m.example.request) ? m.example.request : ''
-  }
+  jsonText.value = ''
+  resetToExample()
+  if (usesUnexpandedComposite.value) mode.value = 'json'
 })
 
-// 必填校验（直接检查输入值，而非构造后的 body）
-const validateRequired = () => {
+const validateRequired = (body) => {
   const m = currentMethod.value
   if (!m || !Array.isArray(m.params)) return ''
   for (const p of m.params) {
     if (!p.required) continue
-    // 契约只声明为对象/数组、未展开任何子字段时，表单无法填写，交由 JSON 模式处理
-    if (isCompositeType(p.type) && !m.params.some(x => String(x.key).startsWith(`${p.key}.`))) continue
-    const v = paramValues.value[p.key]
-    if (v === undefined || v === '') return `缺少必填参数：${p.key}`
+    if (mode.value === 'form' && isCompositeType(p.type) && m.params.some(x => x.key.startsWith(`${p.key}.`))) continue
+    const value = mode.value === 'json' ? valueAtPath(body, p.key) : paramValues.value[p.key]
+    if (value === undefined || value === '' || (value === null && p.type !== 'null')) return `缺少必填参数：${p.key}`
   }
   return ''
 }
@@ -517,7 +527,7 @@ const invoke = async () => {
     ElMessage.error(`构造请求体失败: ${e.message}`)
     return
   }
-  const reqErr = validateRequired()
+  const reqErr = validateRequired(body)
   if (reqErr) { ElMessage.error(reqErr); return }
   calling.value = true
   resText.value = ''
@@ -596,6 +606,8 @@ watch(() => props.code, () => {
 </script>
 
 <style scoped>
+.field-note { margin-top: 8px; color: var(--el-text-color-secondary); font-size: 13px; }
+
 /* ============ 根容器 ============ */
 .method-debug { padding: 0; }
 

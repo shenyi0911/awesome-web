@@ -233,6 +233,7 @@ import 'element-plus/es/components/message/style/css'
 import ElMessageBox from 'element-plus/es/components/message-box/index'
 import 'element-plus/es/components/message-box/style/css'
 import { listAlgorithms, createAlgorithm, updateAlgorithm, deleteAlgorithm } from '../api/algorithm'
+import { deployedModelCodes } from '../api/deployedModel'
 import { getAlgorithmInfo } from '../api/info'
 
 const router = useRouter()
@@ -297,6 +298,7 @@ const fetchList = async () => {
   try {
     const res = await listAlgorithms({
       name: query.name, code: query.code,
+      excludeCode: deployedModelCodes,
       limit: query.limit, offset: (query.page - 1) * query.limit
     })
     tableData.value = (res.list || []).slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
